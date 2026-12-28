@@ -14,7 +14,7 @@ export function Title() {
   return (
     <div className="safe pointer-events-none fixed inset-0 z-20 flex flex-col justify-between landscape:justify-center">
       <div className="landscape:pl-[5vw]">
-        <h1 className="logo rise m-0 text-center font-title text-[11.8vw] font-normal tall:mt-3 landscape:text-left landscape:text-[clamp(38px,min(6.2vw,15vh),104px)]">A Princesa Gigi<br /><span className="text-[.68em]">e os Quatro Reinos</span></h1>
+        <h1 aria-label="A Princesa Gigi e os Quatro Reinos" className="marca rise m-0 text-center text-[13vw] font-normal tall:mt-3 landscape:text-left landscape:text-[clamp(38px,min(6.6vw,16vh),112px)]"><span className="marca-nome" data-t="A Princesa Gigi" aria-hidden="true">A Princesa Gigi</span><br /><span className="marca-faixa" aria-hidden="true">e os Quatro Reinos</span></h1>
       </div>
       <div className="pointer-events-auto mx-auto flex w-full max-w-[340px] flex-col gap-3 pb-2 landscape:mx-0 landscape:mt-[3vh] landscape:pl-[5vw] low:max-w-[430px] low:gap-2.5">
         {has ? <button className="btn text-xl" onClick={tap(() => go('map'))}>Continuar</button> : <button className="btn text-xl" onClick={tap(() => play('cristal'))}>Começar a aventura</button>}
