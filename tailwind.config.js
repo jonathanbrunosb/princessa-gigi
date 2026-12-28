@@ -1,0 +1,1 @@
+export default { content: ['./index.html', './src/**/*.{ts,tsx}'], theme: { extend: { fontFamily: { title: ['"Berkshire Swash"', 'Georgia', 'serif'], body: ['"Baloo 2"', 'system-ui', 'sans-serif'] }, colors: { gold: '#e9c46f', goldd: '#a8772a' }, screens: { tall: { raw: '(orientation: portrait)' }, low: { raw: '(max-height: 480px) and (orientation: landscape)' } } } } };
