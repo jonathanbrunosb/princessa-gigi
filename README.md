@@ -3,6 +3,12 @@
 Aventura e plataforma 3D (câmera lateral 2.5D) para navegador, computador e celular.
 React 18, TypeScript, Vite, Three.js, React Three Fiber, Drei e Tailwind.
 
+## Jogar
+
+https://jonathanbrunosb.github.io/princessa-gigi/
+
+Cada envio para `main` recompila e atualiza esse link (`.github/workflows/publicar.yml`).
+
 ## Rodar
 
 ```bash
