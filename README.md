@@ -1,4 +1,4 @@
-# A Princesa e os Quatro Reinos
+# A Princesa Gigi e os Quatro Reinos
 
 Aventura e plataforma 3D (câmera lateral 2.5D) para navegador, computador e celular.
 React 18, TypeScript, Vite, Three.js, React Three Fiber, Drei e Tailwind.
