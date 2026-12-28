@@ -12,7 +12,7 @@ const REST: Record<DressId, number> = { azul: 0.72, rosa: 0.78, amarelo: -0.62, 
 
 type Uni = Record<string, THREE.IUniform>;
 /** Inverso do mapeamento "Neutral", para as cores saírem iguais às da arte. */
-const COMP = 'uniform float uComp; vec3 keep(vec3 c){ float m=min(c.r,min(c.g,c.b)); return c+uComp*(m>=.04?.04:sqrt(m/6.25)-m); }\n';
+export const COMP = 'uniform float uComp; vec3 keep(vec3 c){ float m=min(c.r,min(c.g,c.b)); return c+uComp*(m>=.04?.04:sqrt(m/6.25)-m); }\n';
 const VERT = `
 uniform vec2 uNeck; uniform float uHead,uTail,uFlare,uHair,uHairUp,uT,uFront; varying vec2 vUv;
 vec2 warp(vec2 q){ // q em pixels da arte, y para cima a partir da sola
@@ -36,11 +36,11 @@ void main(){ vec4 c=texture2D(map,vUv);
   if(c.a<.01) discard; gl_FragColor=vec4(keep(c.rgb*uTint),c.a*uO);
   #include <colorspace_fragment>
 }`;
-const PART_V = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
-const PART_F = COMP + 'uniform sampler2D map; uniform float uO; uniform vec3 uTint; varying vec2 vUv; void main(){ vec4 c=texture2D(map,vUv); if(c.a<.01) discard; gl_FragColor=vec4(keep(c.rgb*uTint),c.a*uO);\n#include <colorspace_fragment>\n}';
+export const PART_V = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
+export const PART_F = COMP + 'uniform sampler2D map; uniform float uO; uniform vec3 uTint; varying vec2 vUv; void main(){ vec4 c=texture2D(map,vUv); if(c.a<.01) discard; gl_FragColor=vec4(keep(c.rgb*uTint),c.a*uO);\n#include <colorspace_fragment>\n}';
 
 /** Retângulo da arte como malha, com origem no pivô informado. */
-function sheet(r: Rect, pivot: [number, number], nx = 1, ny = 1) {
+export function sheet(r: Rect, pivot: [number, number], nx = 1, ny = 1) {
   const g = new THREE.PlaneGeometry(r[2], r[3], nx, ny); g.translate(r[0] + r[2] / 2 - pivot[0], pivot[1] - (r[1] + r[3] / 2), 0); return g;
 }
 interface Set1 { g: THREE.Group; arm: THREE.Mesh; fa: THREE.Mesh; fb: THREE.Mesh; baseA: THREE.Vector2; baseB: THREE.Vector2; drop: number; side: THREE.Group; pose: THREE.Mesh; mats: THREE.ShaderMaterial[] }

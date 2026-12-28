@@ -6,6 +6,7 @@ import { World } from '../environments/World';
 import { Entities, ELEMENT } from '../entities/Entities';
 import { Sparks } from '../environments/particles';
 import { Princess } from '../characters/Princess';
+import { Prince, princeReady } from '../characters/Prince';
 import { FollowCamera } from '../camera/FollowCamera';
 import { THEMES } from '../environments/themes';
 import { audio } from '../audio/AudioEngine';
@@ -17,7 +18,7 @@ import { isUnlocked, useGame } from '@/hooks/useGame';
 const POWER_NAME: Record<PowerId, string> = { escudo: 'Escudo mágico: protege de um golpe', superpulo: 'Superpulo: salte muito mais alto', ima: 'Ímã de cristais: eles voam até você', invisivel: 'Invisibilidade: criaturas não enxergam você' };
 /** Orquestra uma partida: simulação, cenário, personagem, câmera, áudio e HUD. */
 export class Runner {
-  sim: Sim; world: World; ents: Entities; hero: Princess; cam: FollowCamera; sparks = new Sparks(); private acc = 0; private yaw = 0.9; private idle = 0; private collectT = 0; private introT = 0; private endT = -1; private stepT = 0; private hudKey = ''; private fw = 0; private finished = false;
+  sim: Sim; world: World; ents: Entities; hero: Princess; cam: FollowCamera; sparks = new Sparks(); private acc = 0; private yaw = 0.9; private idle = 0; private collectT = 0; private introT = 0; private endT = -1; private stepT = 0; private hudKey = ''; private fw = 0; private finished = false; private prince: Prince | null = null; private from = { x: 0, y: 0 };
   constructor(public L: LevelDef, private scene: THREE.Scene, camera: THREE.PerspectiveCamera, gl: THREE.WebGLRenderer, q: Quality) {
     const S = useGame.getState(), save = S.save; this.sim = new Sim(L, { doubleJump: !!save.levels.cristal, maxHp: save.levels.sol ? 6 : 5, easy: save.settings.easy }); if (save.levels.rosas) this.sim.power.escudo = 30;
     this.world = new World(L, scene, gl, q); this.ents = new Entities(this.sim, this.world, q); this.hero = new Princess(L.id !== 'castelo' && save.levels.castelo && S.dress ? S.dress : L.dress); this.world.group.add(this.ents.group, this.hero.root, this.sparks.points); this.cam = new FollowCamera(camera); this.hero.root.position.set(this.sim.p.x, this.sim.p.y, 0); clearInput(); this.hud(true); audio.play(L.id);
@@ -35,14 +36,21 @@ export class Runner {
     else if (scr === 'play' && !sim.won && !sim.over) { const i0 = (inp = readInput()); this.acc += dt; let first = true; while (this.acc >= PHY.STEP) { sim.step(PHY.STEP, first ? i0 : { ...i0, jump: false, act: false }); first = false; this.acc -= PHY.STEP; } if (first && (i0.jump || i0.act)) { sim.step(PHY.STEP, i0); this.acc -= PHY.STEP; } for (const e of sim.events) this.on(e); sim.events.length = 0; this.hud(); }
     this.world.update(this.cam.x, p.y, dt); this.ents.update(dt, camera, p.x); this.sparks.update(dt); this.animate(dt, inp?.x ?? 0);
     if (scr === 'play' && !sim.won) this.cam.follow(p.x, p.y, p.vx, p.ground, p.face, dt);
-    else if (sim.won) { this.endT += dt; const d = 1.12 * this.cam.dist() * (camera instanceof THREE.PerspectiveCamera && camera.aspect < 1 ? 0.42 : 0.44), port = (camera as THREE.PerspectiveCamera).aspect < 1; this.cam.apply(p.x + (port ? 0 : 1.7), p.y + (port ? 0.2 : 1.5), d, p.x + (port ? 0 : 1.6), p.y + (port ? -0.5 : 1.15), 0, 1 - Math.exp(-2.4 * dt)); this.fw -= dt; if (this.fw < 0) { this.fw = 0.32; const c = Object.values(ELEMENT)[(Math.random() * 4) | 0]; this.sparks.burst(p.x + (Math.random() - 0.5) * 9, p.y + 3 + Math.random() * 3, -3, c, 26, 4.5, 0.42, 3, 1.3); } if (this.endT > 1.9 && !this.finished) this.finish(); }
+    else if (sim.won) { this.endT += dt; const asp = (camera as THREE.PerspectiveCamera).aspect, up = this.finished && this.L.id !== 'castelo', port = asp < 1, d = this.cam.dist() * (port ? (up ? 0.54 : 0.48) : 0.55), P = this.L.portal, cx = P.x + (port ? 0 : asp > 1.9 ? 2 : 1.7); /* os dois ficam livres do painel de resultado */ this.cam.apply(cx + (port ? 0 : 0.1), P.y + (port ? (up ? -0.4 : 0.9) : 1.5), d, cx, P.y + (port ? (up ? -1.1 : 0.5) : 1.15), 0, 1 - Math.exp(-2.4 * dt)); this.fw -= dt; if (this.fw < 0) { this.fw = 0.32; const c = Object.values(ELEMENT)[(Math.random() * 4) | 0]; this.sparks.burst(P.x + (Math.random() - 0.5) * 9, P.y + 3 + Math.random() * 3, -3, c, 26, 4.5, 0.42, 3, 1.3); } if (this.endT > 3 && !this.finished) this.finish(); }
+  }
+  /** Comemoração: a princesa abre espaço e o príncipe salta do portal para vibrar com ela. */
+  private party(dt: number) {
+    const P = this.L.portal, ease = (a: number, b: number) => { const k = THREE.MathUtils.clamp((this.endT - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+    const duo = princeReady(), k = ease(0, 0.5); this.hero.root.position.set(this.from.x + (P.x - (duo ? 0.72 : 0) - this.from.x) * k, this.from.y + (P.y - this.from.y) * k, 0); if (!duo) return;
+    if (!this.prince && this.endT > 0.35) { this.prince = new Prince(); this.world.group.add(this.prince.root); audio.fx('portal'); this.sparks.burst(P.x, P.y + 1.3, 0.1, '#fff3b0', 60, 5, 0.45, 1, 1.2); this.hero.setMood('joy', 2.2); }
+    const b = this.prince; if (!b) return; const q = ease(0.35, 1.05); b.setOpacity(Math.min(1, q * 3)); b.root.scale.setScalar(0.45 + 0.55 * q); b.root.position.set(P.x + 0.74 * q, P.y + Math.sin(q * Math.PI) * 0.7, -0.4 * (1 - q)); b.update(dt);
   }
   private finish() { this.finished = true; const { sim, L } = this, G = useGame.getState(); G.finish({ score: sim.score, stars: starsFor(L, sim.crystals, sim.specials, sim.secrets), crystals: sim.crystals, specials: sim.specials, secrets: sim.secrets, noDamage: sim.lost === 0 }); G.go(L.id === 'castelo' ? 'ending' : 'win'); }
   private animate(dt: number, ix: number) {
     const { sim, hero } = this, p = sim.p, v = Math.abs(p.vx); this.collectT -= dt; this.idle = v < 0.3 && p.ground ? this.idle + dt : 0;
-    let c: Parameters<Princess['play']>[0] = 'idle'; if (sim.won) c = this.endT > 3 ? 'victory' : 'celebrate'; else if (p.stun > 0) c = 'hurt'; else if (!p.ground && useGame.getState().screen !== 'intro') c = p.vy > 0.5 ? 'jump' : 'fall'; else if (p.land > 0 && v < 1) c = 'land'; else if (this.collectT > 0 && v < 4) c = 'collect'; else if (v > 6.2) c = 'run'; else if (v > 0.35 || Math.abs(ix) > 0.2) c = 'walk'; hero.play(c, c === 'hurt' || c === 'jump' ? 0.06 : 0.13); hero.speed(c === 'run' ? v / 8.2 : c === 'walk' ? Math.max(0.6, v / 4.2) : 1);
+    let c: Parameters<Princess['play']>[0] = 'idle'; if (sim.won) c = this.endT % 4.6 > 3.4 ? 'victory' : 'celebrate'; else if (p.stun > 0) c = 'hurt'; else if (!p.ground && useGame.getState().screen !== 'intro') c = p.vy > 0.5 ? 'jump' : 'fall'; else if (p.land > 0 && v < 1) c = 'land'; else if (this.collectT > 0 && v < 4) c = 'collect'; else if (v > 6.2) c = 'run'; else if (v > 0.35 || Math.abs(ix) > 0.2) c = 'walk'; hero.play(c, c === 'hurt' || c === 'jump' ? 0.06 : 0.13); hero.speed(c === 'run' ? v / 8.2 : c === 'walk' ? Math.max(0.6, v / 4.2) : 1);
     if ((c === 'walk' || c === 'run') && (this.stepT -= dt) < 0) { this.stepT = c === 'run' ? 0.25 : 0.36; audio.fx('step'); if (c === 'run') this.sparks.burst(p.x - p.face * 0.2, p.y + 0.08, 0.1, '#ffffff', 3, 0.9, 0.18, 1, 0.4); }
-    const to = sim.won ? 0 : p.face * (this.idle > 1.1 ? 0.35 : v > 0.4 || !p.ground ? 1.08 : 0.8); this.yaw += (to - this.yaw) * Math.min(1, dt * 11); hero.root.rotation.y = this.yaw; hero.root.position.set(p.x, p.y, 0); hero.update(dt, sim.won ? 0 : p.vy);
+    const to = sim.won ? 0 : p.face * (this.idle > 1.1 ? 0.35 : v > 0.4 || !p.ground ? 1.08 : 0.8); this.yaw += (to - this.yaw) * Math.min(1, dt * 11); hero.root.rotation.y = this.yaw; if (sim.won) this.party(dt); else hero.root.position.set(p.x, p.y, 0); hero.update(dt, sim.won ? 0 : p.vy);
     hero.bones.turn.rotation.y = -this.yaw * 0.36; const sq = p.land > 0 ? 1 - Math.sin((p.land / 0.22) * Math.PI) * 0.09 : THREE.MathUtils.clamp(1 + p.vy * 0.006, 0.94, 1.08); hero.root.scale.set(2 - sq, sq, 2 - sq).multiplyScalar(1);
     hero.root.visible = !(p.inv > 0 && p.stun <= 0 && !sim.won && Math.sin(p.inv * 34) > 0.35); const iv = sim.power.invisivel; hero.setOpacity(iv > 0 ? (iv < 2 && Math.sin(iv * 14) > 0 ? 0.8 : 0.38) : 1); hero.shield.visible = !sim.won && sim.power.escudo > 0 && !(sim.power.escudo < 3 && Math.sin(sim.power.escudo * 16) > 0.2);
     const col = sim.power.ima > 0 ? '#ff6b8f' : sim.power.superpulo > 0 ? '#ffd23a' : null; hero.aura.visible = !!col; if (col) { hero.aura.material.color.set(col); if (Math.random() < dt * 14) this.sparks.burst(p.x + (Math.random() - 0.5) * 0.8, p.y + Math.random() * 1.4, 0.2, col, 1, 0.7, 0.24, -1.5, 0.7); }
@@ -59,12 +67,12 @@ export class Runner {
       case 'portalOpen': audio.fx('portal'); say(this.L.id === 'castelo' ? 'O castelo se abriu!' : 'O portal do castelo acordou!'); break; case 'doorOpen': break;
       case 'locked': { audio.fx('locked'); const s = this.sim, f = this.L.goal - s.crystals; say(this.L.pedestals ? 'Ainda falta acender um pedestal!' : f > 0 ? `Faltam ${f} ${f === 1 ? 'cristal' : 'cristais'}. Volte e procure mais!` : 'Primeiro acalme o Guardião!'); break; }
       case 'bossHit': audio.fx('boss'); this.cam.shake = 0.4; b('#ffe08a', 34, 5, 0.45); break; case 'bossDown': audio.fx('special'); b('#ff9fc8', 70, 6, 0.5, 1, 1.6); say('O Guardião floresceu! O caminho está livre.'); h.setMood('joy', 2); break;
-      case 'win': audio.fx('win'); audio.play('vitoria'); this.endT = 0; h.setMood('joy', 1.8); break; case 'gameover': audio.fx('over'); h.setMood('hurt', 2); setTimeout(() => useGame.getState().screen === 'play' && useGame.getState().go('gameover'), 700); break;
+      case 'win': audio.fx('win'); audio.play('vitoria'); this.endT = 0; this.from = { x: this.sim.p.x, y: this.sim.p.y }; this.yaw = 0.9; /* olha para o portal, de onde vem o príncipe */ h.setMood('joy', 1.8); break; case 'gameover': audio.fx('over'); h.setMood('hurt', 2); setTimeout(() => useGame.getState().screen === 'play' && useGame.getState().go('gameover'), 700); break;
     }
   }
   private hud(force = false) {
     const s = this.sim, pw: Partial<Record<PowerId, number>> = {}; for (const k in s.power) if (s.power[k as PowerId] > 0) pw[k as PowerId] = Math.ceil(s.power[k as PowerId]); const hud = { hp: s.hp, maxHp: s.opt.maxHp, crystals: s.crystals, score: s.score, progress: Math.round(s.progress * 100) / 100, powers: pw, near: s.near, peds: s.peds }, key = JSON.stringify(hud); if (force || key !== this.hudKey) { this.hudKey = key; useGame.setState({ hud: { ...hud, peds: [...s.peds] } }); }
   }
-  dispose() { this.world.group.remove(this.ents.group, this.hero.root, this.sparks.points); this.ents.dispose(); this.hero.dispose(); this.world.dispose(this.scene); this.sparks.points.geometry.dispose(); (this.sparks.points.material as THREE.Material).dispose(); }
+  dispose() { this.world.group.remove(this.ents.group, this.hero.root, this.sparks.points); this.ents.dispose(); this.hero.dispose(); if (this.prince) { this.world.group.remove(this.prince.root); this.prince.dispose(); } this.world.dispose(this.scene); this.sparks.points.geometry.dispose(); (this.sparks.points.material as THREE.Material).dispose(); }
 }
 export type { DressId };
